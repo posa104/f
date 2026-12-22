@@ -1098,7 +1098,7 @@ def _make_web_animation() -> bytes:
 
     pygame.init()
     pygame.font.init()
-    render_width = 360
+    render_width = 260
     render_height = round(render_width * HEIGHT / WIDTH)
     painter = Painter(render_width, render_height)
     frames = []
@@ -1136,14 +1136,15 @@ else:
         """
         <style>
         #MainMenu, footer, header {visibility: hidden;}
-        .block-container {padding-top: 0.5rem; padding-bottom: 0; max-width: 100%;}
+        .block-container {padding-top: 0.5rem; padding-bottom: 0; max-width: 900px;}
+        div[data-testid="stImage"] {display: flex; justify-content: center;}
         </style>
         """,
         unsafe_allow_html=True,
     )
     try:
         animation = st.cache_data(show_spinner="Preparing the flower animation…")(_make_web_animation)()
-        st.image(animation, use_container_width=True)
+        st.image(animation, width=260)
     except Exception as exc:
         st.error("The flower animation could not be rendered.")
         st.exception(exc)
