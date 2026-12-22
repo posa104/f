@@ -1098,7 +1098,7 @@ def _make_web_animation() -> bytes:
 
     pygame.init()
     pygame.font.init()
-    render_width = 260
+    render_width = 320
     render_height = round(render_width * HEIGHT / WIDTH)
     painter = Painter(render_width, render_height)
     frames = []
@@ -1144,7 +1144,7 @@ else:
     )
     try:
         animation = st.cache_data(show_spinner="Preparing the flower animation…")(_make_web_animation)()
-        st.image(animation, width=260)
+        st.image(animation, width=320)
     except Exception as exc:
         st.error("The flower animation could not be rendered.")
         st.exception(exc)
