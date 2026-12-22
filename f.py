@@ -994,15 +994,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Animated blue lily bouquet")
     parser.add_argument(
         "--scale", type=float, default=0.50,
-        help="preview resolution relative to 1080x1920 (default: 0.50; ignored when --width and --height are set)",
-    )
-    parser.add_argument(
-        "--width", type=int, default=None,
-        help="custom render/window width in pixels (use together with --height)",
-    )
-    parser.add_argument(
-        "--height", type=int, default=None,
-        help="custom render/window height in pixels (use together with --width)",
+        help="preview resolution relative to 1080x1920 (default: 0.50)",
     )
     parser.add_argument(
         "--fps", type=int, default=FPS,
@@ -1018,14 +1010,7 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if (args.width is None) != (args.height is None):
-        parser.error("use --width and --height together")
-    if args.width is not None:
-        if args.width < 240 or args.height < 240:
-            parser.error("--width and --height must each be at least 240 pixels")
-        if args.width > 3840 or args.height > 3840:
-            parser.error("--width and --height must each be 3840 pixels or less")
-    elif not 0.20 <= args.scale <= 1.0:
+    if not 0.20 <= args.scale <= 1.0:
         parser.error("--scale must be between 0.20 and 1.0")
     if args.fps < 1 or args.fps > 120:
         parser.error("--fps must be between 1 and 120")
@@ -1037,15 +1022,10 @@ def main() -> None:
     pygame.init()
     pygame.font.init()
 
-    if args.width is not None:
-        render_width, render_height = args.width, args.height
-    else:
-        render_width = max(240, round(WIDTH * args.scale))
-        render_height = max(240, round(HEIGHT * args.scale))
+    render_width = max(240, round(WIDTH * args.scale))
+    render_height = max(426, round(HEIGHT * args.scale))
     window = pygame.display.set_mode((render_width, render_height), pygame.RESIZABLE)
-    pygame.display.set_caption(
-        f"Blue Bouquet | {render_width} x {render_height} | resize window or press ESC to quit"
-    )
+    pygame.display.set_caption("Blue Bouquet | Python Flower Animation")
     clock = pygame.time.Clock()
 
     print("Building the bouquet… this may take a little while on the first run.")
@@ -1100,5 +1080,70 @@ def main() -> None:
         pygame.quit()
 
 
-if __name__ == "__main__":
-    main()
+# ---------------------------------------------------------------------------
+# Streamlit website entry point
+# ---------------------------------------------------------------------------
+# When run locally with Python, keep the original resizable Pygame preview.
+# When deployed on Streamlit Community Cloud, render the same animation as a GIF.
+try:
+    import streamlit as st
+except ImportError:
+    st = None
+
+
+def _make_web_animation() -> bytes:
+    """Render the original 4-second bloom intro plus 11-second rotating loop."""
+    from io import BytesIO
+    from PIL import Image
+
+    pygame.init()
+    pygame.font.init()
+    render_width = 360
+    render_height = round(render_width * HEIGHT / WIDTH)
+    painter = Painter(render_width, render_height)
+    frames = []
+    web_fps = 12
+    total_frames = int((INTRO_SECONDS + LOOP_SECONDS) * web_fps)
+    try:
+        for frame_number in range(total_frames):
+            seconds = frame_number / web_fps
+            surface = painter.draw(seconds)
+            raw = pygame.image.tostring(surface, "RGB")
+            frames.append(Image.frombytes("RGB", surface.get_size(), raw))
+    finally:
+        painter.scene.pool.shutdown(wait=True)
+        pygame.quit()
+
+    output = BytesIO()
+    frames[0].save(
+        output,
+        format="GIF",
+        save_all=True,
+        append_images=frames[1:],
+        duration=round(1000 / web_fps),
+        loop=0,
+        optimize=True,
+    )
+    return output.getvalue()
+
+
+if st is None:
+    if __name__ == "__main__":
+        main()
+else:
+    st.set_page_config(page_title="Blue Bouquet", layout="wide")
+    st.markdown(
+        """
+        <style>
+        #MainMenu, footer, header {visibility: hidden;}
+        .block-container {padding-top: 0.5rem; padding-bottom: 0; max-width: 100%;}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+    try:
+        animation = st.cache_data(show_spinner="Preparing the flower animation…")(_make_web_animation)()
+        st.image(animation, use_container_width=True)
+    except Exception as exc:
+        st.error("The flower animation could not be rendered.")
+        st.exception(exc)
